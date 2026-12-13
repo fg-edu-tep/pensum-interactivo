@@ -358,6 +358,11 @@ export default function SidePanel({
               approvedCredits={approvedCredits}
               codeNames={codeNames}
             />
+            {course.sectionNote && (
+              <p className={styles.sectionNote} role="note">
+                {course.sectionNote} Revisa la sección que vas a inscribir.
+              </p>
+            )}
             {sourceLine(course, term) && <p className={styles.requirementSource}>{sourceLine(course, term)}</p>}
           </div>
         )}

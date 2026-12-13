@@ -175,6 +175,10 @@ model CourseOffering {
   detailsMaster   Json? // raw `master` array (unused for now)
   detailsError    String? // set when the courseDetails fetch failed
   detailsSyncedAt DateTime?
+  /// When sections ask for different requirements: every variant, the one
+  /// shown (most sections) first — [{sections[],nrcs[],prereqText,prereqTree,
+  /// coreqCodes[]}]. Null when all sections agree (lib/pairing/sectionRequirements.ts).
+  detailsVariants Json?
   /// "api" (live course API) | "archivo" (official load: the course has a row
   /// for this period in the requisitos export, or the bag projects it) — an
   /// API row always replaces an "archivo" one

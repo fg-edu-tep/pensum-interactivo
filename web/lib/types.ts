@@ -70,6 +70,9 @@ export interface Course {
   coreqSourceTerm?: string | null;
   /** title per coreq code, when known from the API ("IELE2002L" → "LAB. …") */
   coreqTitles?: Record<string, string>;
+  /** when the API's sections ask for different requirements: what the other
+   * sections ask (lib/pairing/sectionRequirements.ts sectionNote), else null */
+  sectionNote?: string | null;
   /** enrollment restrictions (informational, from the API) */
   restrictions?: Restriction[];
   /** approved credits required before taking it: Registro's "excluye

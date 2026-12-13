@@ -17,6 +17,7 @@ import { normalizeCode } from "../import/normalizeCode";
 import { parseRequirement } from "../import/requirementParser";
 import type { ReqNode } from "../types";
 import { OfferingsCache } from "./offeringsCache";
+import { groupSections, type SectionVariant } from "./sectionRequirements";
 import { suggestForPlaceholder } from "./placeholderHeuristics";
 
 export type PairingStatus =
@@ -72,6 +73,9 @@ export interface CourseDetailsResult {
   restrictions: { type: string; ind: string; desc: string[] }[];
   compl: unknown[];
   master: unknown[];
+  /** every requirement variant when sections disagree (most sections first),
+   * null when they all agree */
+  variants?: SectionVariant[] | null;
   syncError: string | null;
 }
 
@@ -145,7 +149,8 @@ function andTree(codes: string[]): ReqNode | null {
 
 /** Shape a raw courseDetails response into what persistCatalog stores. */
 function toDetailsResult(nrc: string, d: CourseDetailsAPI): CourseDetailsResult {
-  const prereqText = (d.prereq[0]?.code ?? "").trim() || null;
+  // the API pads its expressions: " IELE 3018* Y …", "(   (   (MATE 1214 …"
+  const prereqText = (d.prereq[0]?.code ?? "").replace(/\s+/g, " ").trim() || null;
   const coreq: CoreqDetail[] = d.coreq.map((c) => ({
     subject: String(c.subject ?? "").trim(),
     coursenumber: String(c.coursenumber ?? "").trim(),
@@ -167,6 +172,18 @@ function toDetailsResult(nrc: string, d: CourseDetailsAPI): CourseDetailsResult 
     master: d.master ?? [],
     syncError: null,
   };
+}
+
+/** Requirements of a course from all its sections' details: the variant most
+ * sections share, read from the first of its sections (restrictions included). */
+function detailsFromSections(read: { section: SeccionAPI; d: CourseDetailsAPI }[]): CourseDetailsResult {
+  const per = read.map(({ section, d }) => {
+    const r = toDetailsResult(String(section.nrc).trim(), d);
+    return { r, req: { section: String(section.section ?? "").trim() || r.nrc, nrc: r.nrc, prereqText: r.prereqText, prereqTree: r.prereqTree, coreqCodes: r.coreq.map((c) => c.normalizedCode) } };
+  });
+  const variants = groupSections(per.map((p) => p.req));
+  const shown = per.find((p) => p.r.nrc === variants[0].nrcs[0])!.r;
+  return { ...shown, variants: variants.length > 1 ? variants : null };
 }
 
 /** tiny concurrency limiter */
@@ -246,16 +263,31 @@ export async function pairCatalog(
               pairingStatus: "auto_paired",
               offering: aggregate(c.normalizedCode, term, rows),
             };
-            const rep = rows[0];
-            const nrc = String(rep?.nrc ?? "").trim();
-            const ptrm = String(rep?.ptrm ?? "").trim() || "1";
+            // every section, in the API's order (one row per NRC)
+            const sections = [...new Map(rows.map((s) => [String(s.nrc ?? "").trim(), s])).values()].filter((s) =>
+              String(s.nrc ?? "").trim()
+            );
+            const nrc = String(sections[0]?.nrc ?? "").trim();
             if (fetchDetails && !aborted && nrc) {
-              try {
-                const d = await cache.courseDetails(term, ptrm, nrc, opts.fetchOpts);
-                if (d) res.details = toDetailsResult(nrc, d);
-              } catch (err) {
+              // Sections can ask for different requirements: read them all and
+              // keep the ones most sections share (lib/pairing/sectionRequirements.ts).
+              // A section whose details fail is left out; all failing = error.
+              const read: { section: SeccionAPI; d: CourseDetailsAPI }[] = [];
+              let lastErr: unknown = null;
+              for (const s of sections) {
+                try {
+                  const d = await cache.courseDetails(term, String(s.ptrm ?? "").trim() || "1", String(s.nrc).trim(), opts.fetchOpts);
+                  if (d) read.push({ section: s, d });
+                } catch (err) {
+                  lastErr = err;
+                }
+              }
+              if (read.length) {
+                res.details = detailsFromSections(read);
+              } else if (lastErr) {
                 // details are best-effort — the course stays auto_paired, we just
                 // fall back to the Excel-derived requirement trees.
+                const err = lastErr;
                 res.details = {
                   nrc,
                   prereqText: null,
