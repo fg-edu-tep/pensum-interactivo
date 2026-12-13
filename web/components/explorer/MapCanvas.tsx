@@ -522,9 +522,34 @@ export default function MapCanvas({
   }, [selected, unlockById, relaciones, upstreamAll, downstream]);
   const habNow = habilita ? [...habilita.values()].filter((v) => v === "now").length : 0;
   const habNext = habilita ? habilita.size - habNow : 0;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const needsNote = (): string => {
+    if (!selected) return "";
+    if (relaciones === "cadena") {
+      return relCounts.needs === 0
+        ? "Este curso no tiene prerrequisitos en el pensum."
+        : `${plural(relCounts.needs, "curso", "cursos")} del pensum en la cadena que lleva a este.`;
+    }
+    const ext = selected.prereqExternal.length;
+    const concurrent = selected.concurrentPrereqIds?.length ?? 0;
+    if (relCounts.needs === 0) {
+      return ext === 0
+        ? "Este curso no tiene prerrequisitos."
+        : `Sus prerrequisitos están fuera del pensum (${plural(ext, "curso", "cursos")}).`;
+    }
+    return (
+      `${plural(relCounts.needs, "prerrequisito", "prerrequisitos")} del pensum` +
+      (concurrent ? `; ${plural(concurrent, "se puede", "se pueden")} cursar al tiempo` : "") +
+      (ext ? `; ${ext} más fuera del pensum` : "") +
+      "."
+    );
+  };
+  const relKey = activeRelKey(view);
   const relNote = !selected
     ? ""
-    : activeRelKey(view) === "unlocks" && habilita
+    : relKey === "needs"
+      ? needsNote()
+    : relKey === "unlocks" && habilita
       ? relCounts.unlocks === 0
         ? "Con tu avance actual, este curso no te habilita otro por sí solo."
         : `Este mismo semestre (por correquisito): ${habNow} · El próximo semestre: ${habNext}.`
