@@ -13,11 +13,11 @@ no catalog structure, no super-panel. Every write lands in the audit log under t
 |---|---|---|
 | `list_plans` | no | Plan slugs, names, status, and the term whose API data each plan uses |
 | `search_courses` | no | Find courses by code or name (accents ignored) |
-| `get_course_requirements` | no | Per plan: the plan's own value (document), the API value, whether the override is on, the relation document ↔ API, and **what students actually see** |
+| `get_course_requirements` | no | Per plan: the plan's own value (document), the API value, whether the override is on, the relation document ↔ API, and **what students actually see**. `apiSectionNote`: when the API's sections ask for different requirements, what the other sections ask (the API value is the one most sections share) |
 | `set_prerequisites` | yes | Replace a course's prerequisites (all active plans, or `plans: [...]`); `override`, `dry_run` |
 | `set_corequisites` | yes | Same for corequisites |
 | `set_requirement_override` | yes | Turn the override on/off without touching the text |
-| `list_requirement_differences` | no | Courses whose plan value differs from the API, plus every override (same data as **Discrepancias**) |
+| `list_requirement_differences` | no | Courses whose plan value differs from the API, plus every override (same data as **Discrepancias**). `withoutApiData` lists the courses that could not be compared (no API data for the plan's term, e.g. never re-synced); courses not offered that term are only counted |
 
 Requirement syntax is the Registro one: codes joined with `Y` / `O` and parentheses, `*` for "may be
 taken at the same time" (`IELE 1010 Y (MATE 1203 O MATE 1214)`, `FISI 1018*`). Lowercase, `and`/`or`

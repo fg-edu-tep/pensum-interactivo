@@ -45,6 +45,7 @@ function softOnlyCodes(node: ReqNode | null, hard = new Set<string>(), soft = ne
 import { normalizeCode } from "./import/normalizeCode";
 import { requirementCandidates, loadRegistroDictionary } from "./requirementSources";
 import { resolveRequirement } from "./requirementResolve";
+import { sectionNote as sectionNoteOf, type SectionVariant } from "./pairing/sectionRequirements";
 
 function placeholderId(kind: string | null, semester: number, n: number): string {
   return `ph-${(kind ?? "slot").toLowerCase()}-s${semester}-${n}`;
@@ -110,6 +111,12 @@ export async function buildCatalogPayload(slug: string): Promise<CatalogPayload 
     const prereqText = pre.text;
     const coreqTree = co.tree;
     const coreqSource: RequirementSource = co.source;
+    // sections that ask for other requirements than the ones shown — only
+    // when what students see comes from this term's API
+    const sectionNote =
+      !cc.isPlaceholder && (pre.source === "api" || co.source === "api")
+        ? sectionNoteOf((off?.detailsVariants as SectionVariant[] | null) ?? null)
+        : null;
 
     const apiCoreq =
       (off?.apiCoreq as { normalizedCode: string; title: string }[] | null) ?? [];
@@ -164,6 +171,7 @@ export async function buildCatalogPayload(slug: string): Promise<CatalogPayload 
       prereqSourceTerm: pre.sourceTerm,
       coreqSourceTerm: co.sourceTerm,
       coreqTitles,
+      sectionNote,
       restrictions,
       minCredits: cc.isPlaceholder ? null : (cc.course?.minCredits ?? null),
       minCreditsSemesters: cc.isPlaceholder ? null : (cc.course?.minCreditsSemesters ?? null),

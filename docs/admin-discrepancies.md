@@ -22,6 +22,17 @@ import) differed from the official data, or that students would never see it.
 This feature makes every such difference visible, where the admin is working, with the
 exact values on both sides and who most likely caused the difference.
 
+### Sections that ask for different requirements
+
+The course-details endpoint answers **per section (NRC)**, and sections of one course can
+differ: in 2027-1 the lettered sections of MATE 1105 / 1203 / 1214 also ask for their
+complementary section (`MATE 1214C*`) and the numbered ones don't. The sync reads every
+section and keeps the requirements **most sections share** (on a tie, those of the section
+the API lists first); `CourseOffering.detailsVariants` keeps every variant and the
+student panel adds a note ("Los requisitos dependen de la sección… Las secciones A, B… piden
+además MATE 1214C (al mismo tiempo)"). MCP `get_course_requirements` shows the same text as
+`apiSectionNote`. Code: `lib/pairing/sectionRequirements.ts`.
+
 ## The precedence (what students see)
 
 Written down **once**, in `lib/requirementResolve.ts`, and called by both the student payload

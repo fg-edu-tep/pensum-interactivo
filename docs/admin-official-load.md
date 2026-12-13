@@ -94,6 +94,8 @@ The export lists, per period, every course that has requisites and is open that 
 
 These verdicts are written as `CourseOffering` rows with `source = "archivo"` for the current period and the planning period. **A live API row always wins** and is never overwritten.
 
+**The load does not contact the Uniandes API.** An `archivo` row carries no requirements from the API, so until a plan is re-synced, students see the plan's own (document) requirements and **Discrepancias** has nothing to compare (MCP `list_requirement_differences` lists these courses under `withoutApiData`, reason `no-details`). After a load, run **Re-sincronizar** on each plan (`POST /api/admin/catalogs/<slug>/resync`). A successful sync takes the row over (`source = "api"`), so later loads leave it alone. A failed sync keeps the row as it was and only records the error.
+
 Courses with no requisites never appear in the export (`IELE-2110`, `CCOM-1100`, `MATE-1201`). For them the answer comes only from PROXIMO.
 
 ## Periods

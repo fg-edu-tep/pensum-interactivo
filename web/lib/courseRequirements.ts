@@ -16,6 +16,7 @@ import { renderRegistroExpr } from "./registro/requirements";
 import { parseCoreqText, resolveRequirement, detailsOk, type ReqField } from "./requirementResolve";
 import { apiDetailsOf, loadRegistroDictionary, requirementCandidates } from "./requirementSources";
 import { compareTrees } from "./discrepancy/compare";
+import { sectionNote, type SectionVariant } from "./pairing/sectionRequirements";
 
 export type { ReqField };
 
@@ -105,6 +106,9 @@ export interface PlanView {
   catalogCourseId: number;
   prereq: FieldView;
   coreq: FieldView;
+  /** the API's sections ask for different requirements: what the others ask
+   * (the API value above is the one most sections share); null when they agree */
+  apiSectionNote: string | null;
 }
 
 export interface CourseView {
@@ -165,6 +169,7 @@ function viewOf(row: Row, registro: Awaited<ReturnType<typeof loadRegistroDictio
     catalogCourseId: row.id,
     prereq: field("prereq"),
     coreq: field("coreq"),
+    apiSectionNote: sectionNote((off?.detailsVariants as SectionVariant[] | null) ?? null),
   };
 }
 

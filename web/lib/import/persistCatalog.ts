@@ -361,7 +361,22 @@ export async function applyPairResult(
 
   // write CourseOffering for real courses we have a courseId for
   const courseId = cc.courseId ?? courseIdByCode.get(r.normalizedCode) ?? null;
-  if (r.offering && courseId != null) {
+  // A failed fetch says nothing about the course: an existing row (from the
+  // official load or an earlier good sync) keeps its data and only records the
+  // error, instead of being turned into "not offered".
+  const prevFailed =
+    r.pairingStatus === "sync_failed" && r.offering && courseId != null
+      ? await prisma.courseOffering.findUnique({
+          where: { courseId_term: { courseId, term } },
+          select: { id: true },
+        })
+      : null;
+  if (prevFailed) {
+    await prisma.courseOffering.update({
+      where: { id: prevFailed.id },
+      data: { syncError: r.offering!.syncError },
+    });
+  } else if (r.offering && courseId != null) {
     const o = r.offering;
     const d = r.details;
     // Only touch the details columns when a details fetch actually ran, so a
@@ -382,6 +397,7 @@ export async function applyPairResult(
       detailsMaster: Prisma.InputJsonValue | typeof Prisma.JsonNull;
       detailsError: string | null;
       detailsSyncedAt: Date;
+      detailsVariants: Prisma.InputJsonValue | typeof Prisma.JsonNull;
     };
     const detailsFields: Partial<DetailCols> = d
       ? {
@@ -395,6 +411,7 @@ export async function applyPairResult(
           detailsMaster: j(d.master),
           detailsError: d.syncError,
           detailsSyncedAt: new Date(),
+          detailsVariants: j(d.variants),
         }
       : {};
     await prisma.courseOffering.upsert({
@@ -411,9 +428,13 @@ export async function applyPairResult(
         attrs: o.attrs as unknown as Prisma.InputJsonValue,
         ptrmSet: o.ptrmSet as unknown as Prisma.InputJsonValue,
         syncError: o.syncError,
+        source: "api",
         ...detailsFields,
       },
       update: {
+        // the live API now owns this row: the official load leaves it alone
+        // (lib/import/official/apply.ts, step 3)
+        source: "api",
         offered: o.offered,
         canonicalTitle: o.canonicalTitle,
         canonicalCredits: o.canonicalCredits,

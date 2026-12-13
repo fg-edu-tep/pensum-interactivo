@@ -11,6 +11,7 @@ import {
   type ReqField,
 } from "../courseRequirements";
 import { buildDiscrepancyReports } from "../discrepancy/service";
+import { UNVERIFIED_LABEL, type UnverifiedReason } from "../discrepancy/report";
 
 export interface ToolContext {
   /** admin username the token belongs to (audit actor) */
@@ -189,7 +190,9 @@ export const TOOLS: ToolDef[] = [
     title: "Diferencias con la API",
     description:
       "Courses whose plan value differs from the official API (warnings), plus courses with an admin override. " +
-      "Same data as the Discrepancias page of the admin panel.",
+      "Same data as the Discrepancias page of the admin panel. withoutApiData lists the courses that could not be " +
+      "compared because the API data for the plan's term is missing (e.g. never synced: run Re-sincronizar on the plan); " +
+      "courses not offered this term are only counted.",
     inputSchema: {
       type: "object",
       properties: { plan: { type: "string", description: "One plan slug; omit for all plans." } },
@@ -198,24 +201,48 @@ export const TOOLS: ToolDef[] = [
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (args) => {
       const plan = str(args, "plan", false);
-      const reports = await buildDiscrepancyReports(plan ? [plan] : undefined);
-      return reports.map((r) => ({
-        plan: r.slug,
-        term: r.term,
-        courses: r.courses.flatMap((c) =>
-          [c.prereq, c.coreq]
-            .filter((f) => f.severity === "warn" || f.status === "overridden")
-            .map((f) => ({
-              code: c.displayCode,
-              name: c.name,
-              field: f.field,
-              status: f.status,
-              document: f.documentText,
-              api: f.apiText,
-              studentsSee: f.visibleText,
-            }))
-        ),
-      }));
+      return differencesView(await buildDiscrepancyReports(plan ? [plan] : undefined));
     },
   },
 ];
+
+type DiscrepancyReports = Awaited<ReturnType<typeof buildDiscrepancyReports>>;
+
+/** "not offered this term" is expected, not a problem to act on: counted, not listed. */
+const EXPECTED_REASON: UnverifiedReason = "not-offered";
+
+/** The list_requirement_differences answer. Besides the differences, it says
+ * which courses have no usable API data: an empty `courses` list alone would
+ * read as "the plan agrees with the API" even when nothing was compared. */
+export function differencesView(reports: DiscrepancyReports) {
+  return reports.map((r) => {
+    const byReason: Partial<Record<UnverifiedReason, number>> = {};
+    const withoutApi: { code: string; name: string; fields: string[]; reason: UnverifiedReason; reasonLabel: string }[] = [];
+    for (const c of r.courses) {
+      const fields = [c.prereq, c.coreq].filter((f) => f.status === "unverified" && f.unverifiedReason);
+      if (fields.length === 0) continue;
+      const reason = fields[0].unverifiedReason!;
+      byReason[reason] = (byReason[reason] ?? 0) + 1;
+      if (reason === EXPECTED_REASON) continue;
+      withoutApi.push({ code: c.displayCode, name: c.name, fields: fields.map((f) => f.field), reason, reasonLabel: UNVERIFIED_LABEL[reason] });
+    }
+    return {
+      plan: r.slug,
+      term: r.term,
+      courses: r.courses.flatMap((c) =>
+        [c.prereq, c.coreq]
+          .filter((f) => f.severity === "warn" || f.status === "overridden")
+          .map((f) => ({
+            code: c.displayCode,
+            name: c.name,
+            field: f.field,
+            status: f.status,
+            document: f.documentText,
+            api: f.apiText,
+            studentsSee: f.visibleText,
+          }))
+      ),
+      withoutApiData: { coursesByReason: byReason, courses: withoutApi },
+    };
+  });
+}

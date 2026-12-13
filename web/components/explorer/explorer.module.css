@@ -1332,6 +1332,17 @@
 }
 
 .requirementSource { margin: 8px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+/* the API's sections ask for different requirements (catalogPayload sectionNote) */
+.sectionNote {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  background: var(--accent-tint);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
 
 .secondaryLine {
   font-size: 13px;
